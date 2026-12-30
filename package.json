@@ -1,0 +1,17 @@
+{
+  "name": "envparity",
+  "version": "0.1.0",
+  "description": "Fail CI when code reads environment variables that .env.example does not document",
+  "type": "module",
+  "bin": { "envparity": "bin/envparity.js" },
+  "exports": "./src/index.js",
+  "files": ["bin", "src"],
+  "scripts": {
+    "test": "node --test",
+    "check:self": "node bin/envparity.js src bin"
+  },
+  "engines": { "node": ">=18.11" },
+  "keywords": ["env", "dotenv", "environment-variables", "ci", "lint", "cli"],
+  "license": "MIT",
+  "repository": { "type": "git", "url": "git+https://github.com/VORTEXXXX1886/envparity.git" }
+}

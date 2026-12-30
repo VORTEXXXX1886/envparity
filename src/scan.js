@@ -1,0 +1,194 @@
+import { readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
+import { extname, join, relative, sep } from 'node:path';
+import { lex, blankLineComments } from './lex.js';
+
+const NAME = '([A-Za-z_][A-Za-z0-9_]*)';
+const QUOTED = `["'\`]${NAME}["'\`]`;
+const re = (source) => new RegExp(source, 'g');
+
+// Allows `process.env!`, `(process.env as any)` and `process.env as Env)`.
+const ENV = '\\b(process\\.env|import\\.meta\\.env|Bun\\.env)(?:!|\\s+as\\s+[\\w.]+\\s*\\))?';
+
+const JS = [
+  re(`${ENV}\\s*(?:\\?\\.|\\.)\\s*${NAME}`),
+  re(`${ENV}\\s*(?:\\?\\.)?\\[\\s*${QUOTED}\\s*\\]`),
+  re(`\\b(Deno\\.env)\\.get\\(\\s*${QUOTED}`),
+];
+const PY = [
+  re(`\\benviron\\[\\s*${QUOTED}\\s*\\]`),
+  re(`\\benviron\\.(?:get|pop|setdefault)\\(\\s*${QUOTED}`),
+  re(`\\bgetenv\\(\\s*${QUOTED}`),
+  re(`${QUOTED}\\s+(?:not\\s+)?in\\s+(?:os\\.)?environ\\b`),
+];
+const GO = [re(`\\b(?:os\\.(?:Getenv|LookupEnv)|syscall\\.Getenv)\\(\\s*${QUOTED}`)];
+const RUBY = [
+  re(`\\bENV\\[\\s*${QUOTED}\\s*\\]`),
+  re(`\\bENV\\.(?:fetch|key\\?|has_key\\?|include\\?)(?:\\(\\s*|\\s+)${QUOTED}`),
+];
+
+const LANGS = { js: JS, py: PY, go: GO, rb: RUBY };
+const EXTENSIONS = {
+  '.js': 'js', '.jsx': 'js', '.mjs': 'js', '.cjs': 'js',
+  '.ts': 'js', '.tsx': 'js', '.mts': 'js', '.cts': 'js',
+  '.vue': 'js', '.svelte': 'js', '.astro': 'js',
+  '.py': 'py', '.go': 'go', '.rb': 'rb',
+};
+
+// Injected by Vite, but only on import.meta.env.
+const VITE_BUILTINS = new Set(['MODE', 'DEV', 'PROD', 'SSR', 'BASE_URL']);
+const PROTOTYPE = new Set(['hasOwnProperty', 'toString', 'valueOf']);
+
+const SKIP_DIRS = new Set([
+  'node_modules', '.git', 'dist', 'build', 'out', 'coverage', 'vendor',
+  '.venv', 'venv', '__pycache__', 'target', '.next', '.nuxt', '.svelte-kit',
+]);
+
+// Larger files are almost always generated bundles.
+const MAX_BYTES = 1024 * 1024;
+
+/** Index of the last entry in the sorted array that is <= value, or -1. */
+function lastAtOrBefore(sorted, value, key = (x) => x) {
+  let lo = 0;
+  let hi = sorted.length - 1;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    if (key(sorted[mid]) <= value) lo = mid + 1;
+    else hi = mid - 1;
+  }
+  return hi;
+}
+
+/** Reads of the form `const { A, B: b = 'x' }: Env = process.env`. */
+function* destructured(source, code, inString) {
+  // The optional type annotation may contain commas and braces, but not a new statement.
+  const tail = /\}\s*(?::(?:(?!\b(?:const|let|var)\b)[^=;]){0,300}?)?=\s*\(?\s*(?:process\.env|import\.meta\.env|Bun\.env)\b(?!\s*[.[])/g;
+  for (const match of code.matchAll(tail)) {
+    if (inString(match.index)) continue;
+    const commas = [];
+    let depth = 0;
+    let open = -1;
+    for (let i = match.index - 1; i >= 0; i -= 1) {
+      if (inString(i)) continue;
+      const c = code[i];
+      if (c === '}' || c === ']' || c === ')') depth += 1;
+      else if (c === '{' || c === '[' || c === '(') {
+        if (depth === 0) {
+          open = i;
+          break;
+        }
+        depth -= 1;
+      } else if (c === ',' && depth === 0) commas.push(i);
+    }
+    if (open === -1) continue;
+    const bounds = [open, ...commas.reverse(), match.index];
+    for (let k = 0; k < bounds.length - 1; k += 1) {
+      const from = bounds[k] + 1;
+      // Comments are blanked in `code`, so find the key there and read it from `source`.
+      const lead = source.slice(from, bounds[k + 1])
+        .match(/^(?:\s|\/\/.*\n|\/\*[\s\S]*?\*\/)*/)[0].length;
+      const key = source.slice(from + lead, bounds[k + 1])
+        .match(/^["']?([A-Za-z_][A-Za-z0-9_]*)["']?\s*(?:[:=]|\/[/*]|$)/);
+      if (key) yield { name: key[1], index: from + lead };
+    }
+  }
+}
+
+export function findInSource(source, ext) {
+  const lang = EXTENSIONS[ext];
+  if (!lang) return [];
+
+  const markup = ['.jsx', '.tsx', '.vue', '.svelte', '.astro'].includes(ext)
+    || (lang === 'js' && /<\/[A-Za-z>]|<[A-Za-z][^<>\n]*\/>/.test(source));
+  const { code, strings } = markup || lang === 'rb'
+    ? blankLineComments(source, lang)
+    : lex(source, lang);
+  const starts = [0];
+  for (let i = source.indexOf('\n'); i !== -1; i = source.indexOf('\n', i + 1)) starts.push(i + 1);
+  const lines = source.split('\n');
+  const ignored = new Set();
+  lines.forEach((line, i) => {
+    if (line.includes('envparity-ignore')) ignored.add(i);
+  });
+
+  const inString = (index) => {
+    const i = lastAtOrBefore(strings, index, (range) => range[0]);
+    return i >= 0 && index < strings[i][1];
+  };
+
+  const found = [];
+  const add = (name, index) => {
+    const line = lastAtOrBefore(starts, index);
+    if (!ignored.has(line)) found.push({ name, line: line + 1 });
+  };
+
+  for (const pattern of LANGS[lang]) {
+    for (const match of code.matchAll(pattern)) {
+      if (inString(match.index)) continue;
+      const name = match.at(-1);
+      if (match[1] === 'import.meta.env' && VITE_BUILTINS.has(name)) continue;
+      if (lang === 'js') {
+        if (PROTOTYPE.has(name)) continue;
+        // Writes and deletes are not reads of configuration.
+        const after = code.slice(match.index + match[0].length, match.index + match[0].length + 20);
+        const before = code.slice(Math.max(0, match.index - 10), match.index);
+        if (/^\s*=(?![=>])/.test(after) || /\bdelete\s+$/.test(before)) continue;
+      }
+      if (lang === 'py' && /^\s*=(?!=)/.test(code.slice(match.index + match[0].length, match.index + match[0].length + 20))) {
+        continue;
+      }
+      add(name, match.index);
+    }
+  }
+
+  if (lang === 'js') {
+    for (const { name, index } of destructured(source, code, inString)) add(name, index);
+  }
+
+  return found;
+}
+
+function* walk(path, seen) {
+  const real = realpathSync(path);
+  if (seen.has(real)) return;
+  seen.add(real);
+  if (statSync(real).isFile()) {
+    yield path;
+    return;
+  }
+  for (const entry of readdirSync(path, { withFileTypes: true })) {
+    if (SKIP_DIRS.has(entry.name)) continue;
+    const child = join(path, entry.name);
+    if (entry.isSymbolicLink()) {
+      try {
+        statSync(child);
+      } catch {
+        continue; // dangling link
+      }
+    }
+    yield* walk(child, seen);
+  }
+}
+
+export function scanPaths(paths, cwd) {
+  const usages = new Map();
+  const skipped = [];
+  const seen = new Set();
+  const show = (file) => relative(cwd, file).split(sep).join('/');
+  let files = 0;
+  for (const root of paths) {
+    for (const file of walk(root, seen)) {
+      const ext = extname(file);
+      if (!EXTENSIONS[ext]) continue;
+      if (statSync(file).size > MAX_BYTES) {
+        skipped.push(show(file));
+        continue;
+      }
+      files += 1;
+      for (const { name, line } of findInSource(readFileSync(file, 'utf8'), ext)) {
+        if (!usages.has(name)) usages.set(name, new Set());
+        usages.get(name).add(`${show(file)}:${line}`);
+      }
+    }
+  }
+  return { usages, files, skipped };
+}
