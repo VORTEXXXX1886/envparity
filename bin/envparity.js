@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { readFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
+import { relative, resolve, sep } from 'node:path';
 import { check, addMissing, findExample, loadConfig, addIgnores } from '../src/index.js';
 import { runTui, clean } from '../src/tui.js';
 
@@ -104,11 +105,19 @@ async function main() {
   }
 
   if (values.github) {
+    // GitHub resolves annotation paths from the repository root, not the working directory.
+    const root = process.env.GITHUB_WORKSPACE || cwd;
+    const annotate = (file, line, message) => {
+      const path = relative(root, resolve(cwd, file)).split(sep).join('/');
+      console.log(`::error file=${property(path)}${line ? `,line=${line}` : ''}::${clean(message)}`);
+    };
+    // One per variable: GitHub shows only a few annotations for each step.
     for (const { name, locations } of missing) {
-      for (const location of locations) {
-        const [, file, line] = location.match(/^(.*):(\d+)$/s);
-        console.log(`::error file=${property(file)},line=${line}::${name} is not listed in ${clean(example)}`);
-      }
+      const [, file, line] = locations[0].match(/^(.*):(\d+)$/s);
+      annotate(file, line, `${name} is not listed in ${example}`);
+    }
+    if (strict) {
+      for (const name of result.unused) annotate(example, null, `${name} is listed but never read`);
     }
   }
 

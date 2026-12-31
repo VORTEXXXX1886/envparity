@@ -237,3 +237,40 @@ test('--tui without a terminal fails clearly', () => {
   assert.equal(result.status, 2);
   assert.match(result.stderr, /interactive terminal/);
 });
+
+test('exclude supports leading **/, leading / and ?', () => {
+  assert.ok(excluder(['**/*.js'])('m.js'));
+  assert.ok(excluder(['**/tests'])('tests/a.js'));
+  assert.ok(excluder(['/tests'])('tests/a.js'));
+  assert.ok(!excluder(['/tests'])('src/tests/a.js'));
+  assert.ok(excluder(['test?'])('tests/a.js'));
+});
+
+test('source folders named like build output are still scanned', () => {
+  const cwd = project({
+    'package.json': '{}',
+    'dist/a.js': 'process.env.BUILT',
+    'src/target/a.js': 'process.env.SOURCE',
+  });
+  assert.deepEqual(check({ cwd }).missing.map((m) => m.name), ['SOURCE']);
+});
+
+test('annotations are relative to the workspace and cover strict failures', () => {
+  const cwd = project({ 'api/a.js': 'process.env.A', 'api/.env.example': 'OLD=\n' });
+  const { stdout } = spawnSync(process.execPath, [CLI, '--github', '--strict'], {
+    cwd: join(cwd, 'api'), encoding: 'utf8', env: { ...process.env, GITHUB_WORKSPACE: cwd },
+  });
+  assert.match(stdout, /file=api\/a\.js,line=1::A /);
+  assert.match(stdout, /file=api\/\.env\.example::OLD /);
+});
+
+test('tags inside strings do not change how a file is read', () => {
+  for (const ext of ['.ts', '.js']) {
+    assert.deepEqual(names('const t = "<br/>"; // process.env.Z\nconst s = "process.env.Y";', ext), []);
+  }
+});
+
+test('TUI details never push the key help off screen', () => {
+  const state = reduce(createState(sample, 'x'), 'return').state;
+  assert.match(render(state, { rows: 8, color: false }), /q quit/);
+});

@@ -8,7 +8,7 @@
   "files": ["bin", "src", "action.yml"],
   "scripts": {
     "test": "node --test",
-    "check:self": "node bin/envparity.js src bin"
+    "check:self": "node bin/envparity.js"
   },
   "engines": { "node": ">=18.11" },
   "keywords": ["env", "dotenv", "environment-variables", "ci", "lint", "cli"],

@@ -5,7 +5,13 @@ branding:
   color: blue
 inputs:
   args:
-    description: Extra arguments, for example "--strict --exclude tests"
+    description: Flags and paths separated by spaces, for example "--strict src"
+    default: ''
+  exclude:
+    description: Folders or files to skip, one per line
+    default: ''
+  ignore:
+    description: Variable names to ignore, one per line
     default: ''
   working-directory:
     description: Folder that holds the example file
@@ -17,7 +23,16 @@ runs:
       working-directory: ${{ inputs.working-directory }}
       env:
         ENVPARITY_ARGS: ${{ inputs.args }}
+        ENVPARITY_EXCLUDE: ${{ inputs.exclude }}
+        ENVPARITY_IGNORE: ${{ inputs.ignore }}
       # Passed through the environment and unglobbed so input text is never run as shell.
       run: |
         set -f
-        node "$GITHUB_ACTION_PATH/bin/envparity.js" --github $ENVPARITY_ARGS
+        args=($ENVPARITY_ARGS)
+        while IFS= read -r item; do
+          if [ -n "$item" ]; then args+=("--exclude=$item"); fi
+        done <<< "$ENVPARITY_EXCLUDE"
+        while IFS= read -r item; do
+          if [ -n "$item" ]; then args+=("--ignore=$item"); fi
+        done <<< "$ENVPARITY_IGNORE"
+        node "$GITHUB_ACTION_PATH/bin/envparity.js" --github ${args[@]+"${args[@]}"}

@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { extname, join, relative, sep } from 'node:path';
 import { lex, blankLineComments } from './lex.js';
 
@@ -39,9 +39,11 @@ const VITE_BUILTINS = new Set(['MODE', 'DEV', 'PROD', 'SSR', 'BASE_URL']);
 const PROTOTYPE = new Set(['hasOwnProperty', 'toString', 'valueOf']);
 
 const SKIP_DIRS = new Set([
-  'node_modules', '.git', 'dist', 'build', 'out', 'coverage', 'vendor',
-  '.venv', 'venv', '__pycache__', 'target', '.next', '.nuxt', '.svelte-kit',
+  'node_modules', '.git', '.venv', 'venv', '__pycache__', '.next', '.nuxt', '.svelte-kit',
 ]);
+// These are ordinary source folder names too, so skip them only where build output lives.
+const OUTPUT_DIRS = new Set(['dist', 'build', 'out', 'coverage', 'vendor', 'target']);
+const MANIFESTS = ['package.json', 'pyproject.toml', 'setup.py', 'go.mod', 'Gemfile', 'Cargo.toml'];
 
 // Larger files are almost always generated bundles.
 const MAX_BYTES = 1024 * 1024;
@@ -97,8 +99,11 @@ export function findInSource(source, ext) {
   const lang = EXTENSIONS[ext];
   if (!lang) return [];
 
+  // Some .js files hold JSX. Tags inside ordinary string literals do not count.
   const markup = ['.jsx', '.tsx', '.vue', '.svelte', '.astro'].includes(ext)
-    || (lang === 'js' && /<\/[A-Za-z>]|<[A-Za-z][^<>\n]*\/>/.test(source));
+    || (['.js', '.mjs', '.cjs'].includes(ext) && /<\/[A-Za-z>]|<[A-Za-z][^<>\n]*\/>/.test(
+      source.replace(/(?<=(?:[=(,:[+?]|\breturn)\s*)(["'`])(?:\\.|(?!\1)[^\\\n])*\1/g, '""'),
+    ));
   const { code, strings } = markup || lang === 'rb'
     ? blankLineComments(source, lang)
     : lex(source, lang);
@@ -147,12 +152,19 @@ export function findInSource(source, ext) {
   return found;
 }
 
-/** `*` is a wildcard. A pattern without `/` matches any folder or file name. */
+/**
+ * `*` and `?` are wildcards. A pattern without `/` matches any folder or file
+ * name; a leading `/` anchors it to the current directory.
+ */
 export function excluder(patterns) {
   const rules = patterns.map((pattern) => {
-    const body = pattern.replace(/\\/g, '/').replace(/^\.\//, '').replace(/\/+(\*+)?$/, '')
-      .replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*+/g, '.*');
-    return new RegExp(pattern.replace(/\/+(\*+)?$/, '').includes('/') ? `^${body}(?:/|$)` : `(?:^|/)${body}(?:/|$)`);
+    let path = pattern.replace(/\\/g, '/').replace(/^\.\//, '').replace(/\/+(\*+)?$/, '');
+    const anyDepth = path.startsWith('**/');
+    path = path.replace(/^(\*\*\/)+/, '');
+    const anchored = path.startsWith('/') || (!anyDepth && path.includes('/'));
+    const body = path.replace(/^\//, '').replace(/[.+^${}()|[\]\\]/g, '\\$&')
+      .replace(/\*+/g, '.*').replace(/\?/g, '[^/]');
+    return new RegExp(`${anchored ? '^' : '(?:^|/)'}${body}(?:/|$)`);
   });
   return (path) => rules.some((rule) => rule.test(path));
 }
@@ -165,8 +177,10 @@ function* walk(path, seen, skip) {
     yield path;
     return;
   }
+  const isProject = MANIFESTS.some((name) => existsSync(join(path, name)));
   for (const entry of readdirSync(path, { withFileTypes: true })) {
     if (SKIP_DIRS.has(entry.name)) continue;
+    if (isProject && OUTPUT_DIRS.has(entry.name) && !entry.isFile()) continue;
     const child = join(path, entry.name);
     if (skip(child)) continue;
     if (entry.isSymbolicLink()) {

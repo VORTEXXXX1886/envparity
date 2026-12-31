@@ -7,3 +7,4 @@
 - `--exclude` and `--github` options
 - GitHub Action
 - Detects `.env.sample` and `.env.template`
+- Source folders named like build output are no longer skipped

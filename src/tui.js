@@ -89,6 +89,7 @@ export function render(state, { columns = 80, rows = 24, color = true } = {}) {
     if (!item.locations.length) details.push(fit('  Documented, but no code reads it'));
   }
 
+  details.splice(Math.max(0, rows - head.length - foot.length - 1));
   const room = Math.max(1, rows - head.length - foot.length - details.length);
   const start = Math.max(0, Math.min(state.cursor - Math.floor(room / 2), state.items.length - room));
   const body = state.items.slice(start, start + room).map((entry, offset) => {
@@ -114,6 +115,7 @@ export function runTui({ load, add, ignore, example, input = process.stdin, outp
     };
     const onKey = (text, key = {}) => {
       try {
+        if ((key.ctrl || key.meta) && !(key.ctrl && key.name === 'c') && key.name !== 'escape') return;
         const name = key.ctrl && key.name === 'c' ? 'q' : key.name ?? text;
         const step = reduce(state, name);
         state = step.state;
@@ -141,11 +143,16 @@ export function runTui({ load, add, ignore, example, input = process.stdin, outp
     };
     const restore = () => {
       input.off('keypress', onKey);
+      for (const signal of ['SIGTERM', 'SIGHUP']) process.off(signal, onSignal);
       output.off('resize', draw);
       input.setRawMode(false);
       input.pause();
       output.write('\x1b[?25h\x1b[?1049l');
     };
+    function onSignal(signal) {
+      restore();
+      process.kill(process.pid, signal);
+    }
     function stop() {
       restore();
       done(state);
@@ -156,6 +163,7 @@ export function runTui({ load, add, ignore, example, input = process.stdin, outp
       input.resume();
       input.on('keypress', onKey);
       output.on('resize', draw);
+      for (const signal of ['SIGTERM', 'SIGHUP']) process.once(signal, onSignal);
       output.write('\x1b[?1049h\x1b[?25l');
       draw();
     } catch (error) {

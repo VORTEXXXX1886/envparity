@@ -18,12 +18,13 @@ It is not published to the npm registry yet, so use the `github:` prefix.
 
 ```yaml
 - uses: actions/checkout@v4
-- uses: VORTEXXXX1886/envparity@main
+- uses: VORTEXXXX1886/envparity@v0
   with:
-    args: --exclude tests
+    exclude: |
+      tests
 ```
 
-Each missing variable is annotated on the line that reads it.
+Each missing variable is annotated on the first line that reads it (GitHub displays a limited number per step). Other inputs: `ignore`, `args` and `working-directory`.
 
 ## Usage
 
@@ -91,7 +92,13 @@ envparity uses a lightweight lexer, not a full parser. It does **not** see:
 
 So a variable used only that way can show up as "never read". This is why unused variables only fail with `--strict`. Unusual regex literals in JavaScript can confuse the lexer. In Ruby, JSX and template files, a mention inside a string or trailing comment may be reported; use `envparity-ignore`.
 
-`node_modules`, `vendor`, `dist`, `build`, virtualenvs and similar folders are skipped, as are files over 1 MiB (reported). Common runtime variables such as `PATH`, `CI` and `GITHUB_*` are ignored.
+Folders skipped everywhere: `node_modules`, `.git`, `venv`, `.venv`, `__pycache__`, `.next`, `.nuxt`, `.svelte-kit`. Folders named `dist`, `build`, `out`, `coverage`, `vendor` or `target` are skipped only when they sit beside a project file such as `package.json` or `go.mod`. Files over 1 MiB are skipped and reported. Common runtime variables such as `PATH`, `CI` and `GITHUB_*` are ignored.
+
+Exclude patterns support `*` and `?`, are relative to the current directory, and match a name at any depth unless they contain `/`.
+
+## Alternatives
+
+[dotenv-diff](https://github.com/Chrilleweb/dotenv-diff) solves a similar problem for JavaScript and TypeScript. envparity is aimed at projects that mix JS/TS with Python, Go or Ruby and want no dependencies.
 
 ## License
 
