@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { readFileSync } from 'node:fs';
+import { readFileSync, realpathSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { relative, resolve, sep } from 'node:path';
 import { check, addMissing, findExample, loadConfig, addIgnores } from '../src/index.js';
@@ -106,9 +106,11 @@ async function main() {
 
   if (values.github) {
     // GitHub resolves annotation paths from the repository root, not the working directory.
-    const root = process.env.GITHUB_WORKSPACE || cwd;
+    // Resolve links on both sides (macOS /var is one) or the relative path climbs out.
+    const root = realpathSync(process.env.GITHUB_WORKSPACE || cwd);
+    const base = realpathSync(cwd);
     const annotate = (file, line, message) => {
-      const path = relative(root, resolve(cwd, file)).split(sep).join('/');
+      const path = relative(root, resolve(base, file)).split(sep).join('/');
       console.log(`::error file=${property(path)}${line ? `,line=${line}` : ''}::${clean(message)}`);
     };
     // One per variable: GitHub shows only a few annotations for each step.

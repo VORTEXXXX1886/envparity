@@ -20,7 +20,10 @@ function project(files) {
   }
   return dir;
 }
-const run = (cwd, ...args) => spawnSync(process.execPath, [CLI, ...args], { cwd, encoding: 'utf8' });
+// CI sets GITHUB_WORKSPACE, which would otherwise leak into annotation paths.
+const run = (cwd, ...args) => spawnSync(process.execPath, [CLI, ...args], {
+  cwd, encoding: 'utf8', env: { ...process.env, GITHUB_WORKSPACE: '' },
+});
 
 test('JavaScript access forms', () => {
   const src = `process.env.A; process.env['B']; process.env?.C; import.meta.env.D; Deno.env.get("E");
@@ -262,6 +265,12 @@ test('annotations are relative to the workspace and cover strict failures', () =
   });
   assert.match(stdout, /file=api\/a\.js,line=1::A /);
   assert.match(stdout, /file=api\/\.env\.example::OLD /);
+  const link = join(cwd, '..', `${cwd.split(/[\\/]/).pop()}-link`);
+  symlinkSync(cwd, link, 'junction');
+  const linked = spawnSync(process.execPath, [CLI, '--github'], {
+    cwd: join(cwd, 'api'), encoding: 'utf8', env: { ...process.env, GITHUB_WORKSPACE: link },
+  });
+  assert.match(linked.stdout, /file=api\/a\.js,/);
 });
 
 test('tags inside strings do not change how a file is read', () => {

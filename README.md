@@ -18,7 +18,7 @@ It is not published to the npm registry yet, so use the `github:` prefix.
 
 ```yaml
 - uses: actions/checkout@v4
-- uses: VORTEXXXX1886/envparity@v0
+- uses: VORTEXXXX1886/envparity@main
   with:
     exclude: |
       tests
