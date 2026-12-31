@@ -1,34 +1,45 @@
 #!/usr/bin/env node
 import { readFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
-import { check, addMissing } from '../src/index.js';
+import { check, addMissing, findExample, loadConfig, addIgnores } from '../src/index.js';
+import { runTui, clean } from '../src/tui.js';
 
 const HELP = `Usage: envparity [options] [paths...]
 
 Report environment variables that code reads but .env.example does not list.
 
 Options:
-  -e, --example <file>  Example file (default: .env.example)
+  -e, --example <file>  Example file (default: .env.example, .env.sample or .env.template)
   -i, --ignore <name>   Ignore a name; * is a wildcard; repeatable
+  -x, --exclude <path>  Skip a folder or file; * is a wildcard; repeatable
   -s, --strict          Also fail on documented but unused variables
+  -t, --tui             Review results interactively
       --fix             Append missing names to the example file
       --json            Print JSON
+      --github          Print GitHub Actions annotations
   -h, --help            Show this help
   -v, --version         Show version
 
+Defaults can be set in envparity.json.
 Exit codes: 0 ok, 1 problems found, 2 usage or runtime error`;
 
-function main() {
+const property = (text) => text.replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A')
+  .replace(/:/g, '%3A').replace(/,/g, '%2C');
+
+async function main() {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
     options: {
       example: { type: 'string', short: 'e' },
-      ignore: { type: 'string', short: 'i', multiple: true, default: [] },
-      strict: { type: 'boolean', short: 's', default: false },
-      fix: { type: 'boolean', default: false },
-      json: { type: 'boolean', default: false },
-      help: { type: 'boolean', short: 'h', default: false },
-      version: { type: 'boolean', short: 'v', default: false },
+      ignore: { type: 'string', short: 'i', multiple: true },
+      exclude: { type: 'string', short: 'x', multiple: true },
+      strict: { type: 'boolean', short: 's' },
+      tui: { type: 'boolean', short: 't' },
+      fix: { type: 'boolean' },
+      json: { type: 'boolean' },
+      github: { type: 'boolean' },
+      help: { type: 'boolean', short: 'h' },
+      version: { type: 'boolean', short: 'v' },
     },
   });
 
@@ -37,20 +48,51 @@ function main() {
     const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
     return console.log(pkg.version);
   }
+  if (values.tui && (values.json || values.github || values.fix)) {
+    throw new Error('--tui cannot be combined with --fix, --json or --github');
+  }
 
-  const example = values.example ?? '.env.example';
-  const result = check({
-    paths: positionals.length ? positionals : ['.'],
-    example,
-    ignore: values.ignore,
-  });
-  // Passing when nothing was checked would give false confidence in CI.
-  if (result.files === 0) throw new Error('no supported source files found');
-  if (values.example && !result.exampleExists && !values.fix) throw new Error(`${example} not found`);
+  const cwd = process.cwd();
+  const explicit = values.example ?? loadConfig(cwd).example;
+  const example = explicit ?? findExample(cwd);
+  const strict = values.strict ?? loadConfig(cwd).strict ?? false;
+
+  // Reloaded on every call so the TUI sees its own edits to envparity.json.
+  const load = () => {
+    const config = loadConfig(cwd);
+    const result = check({
+      cwd,
+      example,
+      paths: positionals.length ? positionals : config.paths ?? ['.'],
+      ignore: [...(config.ignore ?? []), ...(values.ignore ?? [])],
+      exclude: [...(config.exclude ?? []), ...(values.exclude ?? [])],
+    });
+    // Passing when nothing was checked would give false confidence in CI.
+    if (result.files === 0) throw new Error('no supported source files found');
+    return result;
+  };
+  const requireExample = (result) => {
+    if (explicit && !result.exampleExists && !values.fix) throw new Error(`${example} not found`);
+  };
+
+  const result = load();
+  requireExample(result);
+
+  if (values.tui) {
+    await runTui({
+      example,
+      load,
+      add: (names) => addMissing(load(), names),
+      ignore: (names) => addIgnores(cwd, names),
+    });
+    const after = load();
+    process.exitCode = after.missing.length || (strict && after.unused.length) ? 1 : 0;
+    return undefined;
+  }
 
   const fixed = values.fix ? addMissing(result) : 0;
-  const missing = fixed ? [] : result.missing;
-  const failed = missing.length > 0 || (values.strict && result.unused.length > 0);
+  const missing = values.fix ? [] : result.missing;
+  const failed = missing.length > 0 || (strict && result.unused.length > 0);
   process.exitCode = failed ? 1 : 0;
 
   if (values.json) {
@@ -61,27 +103,37 @@ function main() {
     ));
   }
 
+  if (values.github) {
+    for (const { name, locations } of missing) {
+      for (const location of locations) {
+        const [, file, line] = location.match(/^(.*):(\d+)$/s);
+        console.log(`::error file=${property(file)},line=${line}::${name} is not listed in ${clean(example)}`);
+      }
+    }
+  }
+
   if (!result.exampleExists && !fixed) console.log(`warning: ${example} not found`);
-  for (const file of result.skipped) console.log(`warning: skipped ${file} (over 1 MiB)`);
+  for (const file of result.skipped) console.log(`warning: skipped ${clean(file)} (over 1 MiB)`);
   if (fixed) console.log(`Added ${fixed} name(s) to ${example}`);
   if (missing.length) {
     console.log(`Missing from ${example}:`);
     for (const { name, locations } of missing) {
       const extra = locations.length > 1 ? ` (+${locations.length - 1} more)` : '';
-      console.log(`  ${name}  ${locations[0]}${extra}`);
+      console.log(`  ${name}  ${clean(locations[0])}${extra}`);
     }
   }
   if (result.unused.length) {
     console.log(`Listed in ${example} but never read:`);
-    for (const name of result.unused) console.log(`  ${name}`);
+    for (const name of result.unused) console.log(`  ${clean(name)}`);
   }
   if (!missing.length && !result.unused.length && !fixed) {
     console.log(`OK: ${result.files} file(s) checked`);
   }
+  return undefined;
 }
 
 try {
-  main();
+  await main();
 } catch (error) {
   console.error(`envparity: ${error.message}`);
   process.exitCode = 2;

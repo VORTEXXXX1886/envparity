@@ -4,28 +4,41 @@ Fail CI when your code reads an environment variable that `.env.example` does no
 
 No dependencies. Reads JavaScript/TypeScript (including Vue, Svelte, Astro), Python, Go and Ruby. Never opens your `.env`.
 
-## Install
+## Quick start
 
-Requires Node.js 18.11 or newer. Not yet on npm, so run it from a clone:
+Requires Node.js 18.11 or newer. Run it from the folder that holds your example file:
 
 ```sh
-git clone https://github.com/VORTEXXXX1886/envparity
-node envparity/bin/envparity.js path/to/your/project
+npx github:VORTEXXXX1886/envparity
 ```
+
+It is not published to the npm registry yet, so use the `github:` prefix.
+
+### GitHub Actions
+
+```yaml
+- uses: actions/checkout@v4
+- uses: VORTEXXXX1886/envparity@main
+  with:
+    args: --exclude tests
+```
+
+Each missing variable is annotated on the line that reads it.
 
 ## Usage
 
 ```
 envparity [options] [paths...]
 
-  -e, --example <file>  Example file (default: .env.example)
+  -e, --example <file>  Example file (default: .env.example, .env.sample or .env.template)
   -i, --ignore <name>   Ignore a name; * is a wildcard; repeatable
+  -x, --exclude <path>  Skip a folder or file; * is a wildcard; repeatable
   -s, --strict          Also fail on documented but unused variables
+  -t, --tui             Review results interactively
       --fix             Append missing names (never values) to the example file
       --json            Print JSON
+      --github          Print GitHub Actions annotations
 ```
-
-Paths and `--example` are relative to the current directory. Run it from the folder that holds your example file.
 
 ```
 $ envparity
@@ -34,6 +47,34 @@ Missing from .env.example:
 Listed in .env.example but never read:
   OLD_FLAG
 ```
+
+## Terminal UI
+
+`envparity --tui` lists every problem and lets you fix them one by one.
+
+| Key | Action |
+|---|---|
+| `↑` `↓` or `j` `k` | Move |
+| `space` | Select |
+| `enter` | Show where the variable is read |
+| `a` | Add missing names to the example file |
+| `i` | Ignore (saved to `envparity.json`) |
+| `r` | Rescan |
+| `q` | Quit |
+
+## Configuration
+
+Optional `envparity.json` in the folder you run from:
+
+```json
+{
+  "ignore": ["AWS_*"],
+  "exclude": ["tests", "*.test.js"],
+  "strict": true
+}
+```
+
+Also accepted: `example` and `paths`. Unknown keys are an error, so typos cannot silently weaken the check. Command-line `--ignore` and `--exclude` add to the file's lists.
 
 Exit codes: `0` ok, `1` problems found, `2` could not check (bad option, no source files, unreadable file).
 

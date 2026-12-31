@@ -6,6 +6,8 @@ import { join, dirname } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { check, findInSource, parseExample } from '../src/index.js';
+import { excluder } from '../src/scan.js';
+import { createState, reduce, render } from '../src/tui.js';
 
 const CLI = fileURLToPath(new URL('../bin/envparity.js', import.meta.url));
 const names = (src, ext) => findInSource(src, ext).map((u) => u.name).sort();
@@ -176,4 +178,62 @@ test('unbalanced templates and f-strings do not hang', () => {
   findInSource('a = f"{{"\nb = f"{"\n'.repeat(200), '.py');
   findInSource('`${ `\n'.repeat(200), '.js');
   assert.ok(Date.now() - start < 5000);
+});
+
+test('config file sets defaults and rejects typos', () => {
+  const cwd = project({
+    'src/a.js': 'process.env.A; process.env.B',
+    'src/gen/b.js': 'process.env.C',
+    '.env.sample': 'A=\n',
+    'envparity.json': '{"ignore":["B"],"exclude":["gen"]}',
+  });
+  assert.equal(run(cwd).status, 0);
+  writeFileSync(join(cwd, 'envparity.json'), '{"ignores":[]}');
+  assert.match(run(cwd).stderr, /unknown key "ignores"/);
+  writeFileSync(join(cwd, 'envparity.json'), '{');
+  assert.equal(run(cwd).status, 2);
+});
+
+test('exclude patterns', () => {
+  const skip = excluder(['tests', 'src/legacy/', '*.test.js', './scripts/**']);
+  for (const path of ['a/tests/b.js', 'src/legacy/x.js', 'a/b.test.js', 'scripts/a/b.js']) assert.ok(skip(path), path);
+  for (const path of ['latests/b.js', 'lib/src/legacy/x.js', 'a/test.js']) assert.ok(!skip(path), path);
+});
+
+test('--github annotations escape file names', () => {
+  const cwd = project({ 'a,b.js': 'process.env.A' });
+  assert.match(run(cwd, '--github').stdout, /::error file=a%2Cb\.js,line=1::A is not listed/);
+});
+
+const sample = {
+  files: 1, skipped: [], unused: ['OLD'],
+  missing: [{ name: 'A', locations: ['a.js:1'] }, { name: 'B', locations: ['b\u001b[2J.js:2'] }],
+};
+
+test('TUI keys select, add, ignore and quit', () => {
+  let state = createState(sample, '.env.example');
+  assert.deepEqual(reduce(state, 'a').action, { type: 'add', names: ['A'] });
+  state = reduce(reduce(state, 'space').state, 'end').state;
+  state = reduce(state, 'space').state;
+  assert.deepEqual(reduce(state, 'a').action, { type: 'add', names: ['A'] });
+  assert.deepEqual(reduce(state, 'i').action, { type: 'ignore', names: ['A', 'OLD'] });
+  assert.equal(reduce(state, 'q').action.type, 'quit');
+  assert.equal(reduce(state, 'down').state.cursor, 2);
+});
+
+test('TUI rendering fits the screen and strips control codes', () => {
+  let state = createState(sample, '.env.example');
+  state = reduce(reduce(state, 'down').state, 'return').state;
+  const screen = render(state, { columns: 30, rows: 14, color: false });
+  assert.ok(screen.split('\n').length <= 14);
+  assert.ok(screen.split('\n').every((line) => line.length < 30));
+  assert.ok(!screen.includes('\u001b'));
+  assert.match(screen, /b\?\[2J\.js:2/);
+  assert.match(render(createState({ ...sample, missing: [], unused: [] }, 'x'), { color: false }), /Everything is documented/);
+});
+
+test('--tui without a terminal fails clearly', () => {
+  const result = run(project({ 'a.js': '' }), '--tui');
+  assert.equal(result.status, 2);
+  assert.match(result.stderr, /interactive terminal/);
 });

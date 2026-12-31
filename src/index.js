@@ -3,11 +3,18 @@ import { resolve } from 'node:path';
 import { scanPaths, findInSource } from './scan.js';
 
 export { scanPaths, findInSource };
+export { loadConfig, addIgnores, CONFIG_FILE } from './config.js';
+
+const EXAMPLE_NAMES = ['.env.example', '.env.sample', '.env.template'];
+
+export function findExample(cwd) {
+  return EXAMPLE_NAMES.find((name) => existsSync(resolve(cwd, name))) ?? EXAMPLE_NAMES[0];
+}
 
 // Provided by shells, runtimes and CI, so projects do not normally document them.
 export const BUILTIN_IGNORES = [
   'NODE_ENV', 'PATH', 'HOME', 'PWD', 'USER', 'SHELL', 'TERM', 'TMPDIR', 'CI',
-  'HOSTNAME', 'APPDATA', 'USERPROFILE', 'npm_*', 'GITHUB_*', 'RUNNER_*',
+  'HOSTNAME', 'NO_COLOR', 'FORCE_COLOR', 'APPDATA', 'USERPROFILE', 'npm_*', 'GITHUB_*', 'RUNNER_*',
 ];
 
 function analyseExample(text) {
@@ -49,7 +56,8 @@ function toMatcher(patterns) {
   return (name) => regexes.some((r) => r.test(name));
 }
 
-export function check({ paths = ['.'], example = '.env.example', ignore = [], cwd = process.cwd() } = {}) {
+export function check({ paths = ['.'], example, ignore = [], exclude = [], cwd = process.cwd() } = {}) {
+  example ??= findExample(cwd);
   const examplePath = resolve(cwd, example);
   const exampleExists = existsSync(examplePath);
   const documented = exampleExists ? parseExample(readExample(examplePath)) : new Set();
@@ -58,7 +66,7 @@ export function check({ paths = ['.'], example = '.env.example', ignore = [], cw
   for (const root of roots) {
     if (!existsSync(root)) throw new Error(`path not found: ${root}`);
   }
-  const { usages, files, skipped } = scanPaths(roots, cwd);
+  const { usages, files, skipped } = scanPaths(roots, cwd, exclude);
   const ignored = toMatcher(ignore);
   const builtin = toMatcher(BUILTIN_IGNORES);
 
@@ -71,8 +79,9 @@ export function check({ paths = ['.'], example = '.env.example', ignore = [], cw
   return { files, skipped, exampleExists, examplePath, missing, unused };
 }
 
-export function addMissing(result) {
-  if (result.missing.length === 0) return 0;
+export function addMissing(result, only) {
+  const wanted = only ? result.missing.filter((m) => only.includes(m.name)) : result.missing;
+  if (wanted.length === 0) return 0;
   // A dangling link would make the append create a file somewhere unexpected.
   if (!result.exampleExists && lstatSync(result.examplePath, { throwIfNoEntry: false })) {
     throw new Error(`${result.examplePath} is a broken symlink`);
@@ -84,6 +93,6 @@ export function addMissing(result) {
   const eol = current.includes('\r\n') ? '\r\n' : '\n';
   const lead = current && !current.endsWith('\n') ? eol : '';
   // Names only: real values must never be copied into a committed file.
-  appendFileSync(result.examplePath, lead + result.missing.map((m) => `${m.name}=${eol}`).join(''));
-  return result.missing.length;
+  appendFileSync(result.examplePath, lead + wanted.map((m) => `${m.name}=${eol}`).join(''));
+  return wanted.length;
 }

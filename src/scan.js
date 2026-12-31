@@ -147,7 +147,17 @@ export function findInSource(source, ext) {
   return found;
 }
 
-function* walk(path, seen) {
+/** `*` is a wildcard. A pattern without `/` matches any folder or file name. */
+export function excluder(patterns) {
+  const rules = patterns.map((pattern) => {
+    const body = pattern.replace(/\\/g, '/').replace(/^\.\//, '').replace(/\/+(\*+)?$/, '')
+      .replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*+/g, '.*');
+    return new RegExp(pattern.replace(/\/+(\*+)?$/, '').includes('/') ? `^${body}(?:/|$)` : `(?:^|/)${body}(?:/|$)`);
+  });
+  return (path) => rules.some((rule) => rule.test(path));
+}
+
+function* walk(path, seen, skip) {
   const real = realpathSync(path);
   if (seen.has(real)) return;
   seen.add(real);
@@ -158,6 +168,7 @@ function* walk(path, seen) {
   for (const entry of readdirSync(path, { withFileTypes: true })) {
     if (SKIP_DIRS.has(entry.name)) continue;
     const child = join(path, entry.name);
+    if (skip(child)) continue;
     if (entry.isSymbolicLink()) {
       try {
         statSync(child);
@@ -165,18 +176,20 @@ function* walk(path, seen) {
         continue; // dangling link
       }
     }
-    yield* walk(child, seen);
+    yield* walk(child, seen, skip);
   }
 }
 
-export function scanPaths(paths, cwd) {
+export function scanPaths(paths, cwd, exclude = []) {
   const usages = new Map();
   const skipped = [];
   const seen = new Set();
   const show = (file) => relative(cwd, file).split(sep).join('/');
+  const excluded = excluder(exclude);
+  const skip = (file) => excluded(show(file));
   let files = 0;
   for (const root of paths) {
-    for (const file of walk(root, seen)) {
+    for (const file of walk(root, seen, skip)) {
       const ext = extname(file);
       if (!EXTENSIONS[ext]) continue;
       if (statSync(file).size > MAX_BYTES) {

@@ -1,0 +1,23 @@
+name: envparity
+description: Fail when code reads environment variables that .env.example does not list
+branding:
+  icon: check-circle
+  color: blue
+inputs:
+  args:
+    description: Extra arguments, for example "--strict --exclude tests"
+    default: ''
+  working-directory:
+    description: Folder that holds the example file
+    default: '.'
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        ENVPARITY_ARGS: ${{ inputs.args }}
+      # Passed through the environment and unglobbed so input text is never run as shell.
+      run: |
+        set -f
+        node "$GITHUB_ACTION_PATH/bin/envparity.js" --github $ENVPARITY_ARGS
