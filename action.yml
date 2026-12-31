@@ -1,4 +1,4 @@
-name: envparity
+name: envparity check
 description: Fail when code reads environment variables that .env.example does not list
 branding:
   icon: check-circle
