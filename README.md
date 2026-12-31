@@ -34,6 +34,19 @@ The examples below use `envparity` for short; type one of the commands above in 
 
 Each missing variable is annotated on the first line that reads it (GitHub displays a limited number per step). Other inputs: `ignore`, `args` and `working-directory`.
 
+### pre-commit
+
+Add to `.pre-commit-config.yaml`:
+
+```yaml
+repos:
+  - repo: https://github.com/VORTEXXXX1886/envparity
+    rev: 7451bf617ec274ef5b1ccfe0e8991cf833b687fc
+    hooks:
+      - id: envparity
+        args: [--exclude, tests]
+```
+
 ## Usage
 
 ```
