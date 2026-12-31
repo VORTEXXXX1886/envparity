@@ -1,0 +1,8 @@
+- id: envparity
+  name: envparity
+  description: Check that .env.example lists every environment variable the code reads
+  entry: envparity
+  language: node
+  # It scans the whole project itself, including when only the example file changes.
+  pass_filenames: false
+  always_run: true

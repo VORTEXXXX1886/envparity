@@ -25,3 +25,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: ./
+  pre-commit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: pipx run pre-commit try-repo . envparity --all-files
