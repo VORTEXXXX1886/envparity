@@ -102,11 +102,18 @@ Exit codes: `0` ok, `1` problems found, `2` could not check (bad option, no sour
 
 Add `envparity-ignore` anywhere on a line to skip that line.
 
+If a name is read dynamically, declare it in a comment (0.2.2 or newer). Put only names after `envparity-reads`, separated by spaces or commas:
+
+```js
+// envparity-reads OPENAI_API_KEY ANTHROPIC_API_KEY
+const key = process.env[provider.apiKeyEnv];
+```
+
 ## Limitations
 
 envparity uses a lightweight lexer, not a full parser. It does **not** see:
 
-- dynamic names, such as `process.env[key]`
+- dynamic names, such as `process.env[key]` (declare them with `envparity-reads`)
 - aliases, such as `const env = process.env; env.X`
 - wrappers from config libraries, such as Django `env('X')` or Pydantic settings
 - shell scripts, Dockerfiles or YAML

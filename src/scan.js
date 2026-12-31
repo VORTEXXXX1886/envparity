@@ -60,6 +60,9 @@ function lastAtOrBefore(sorted, value, key = (x) => x) {
   return hi;
 }
 
+// A comment naming variables that are read dynamically, e.g. `process.env[key]`.
+const DECLARE = /(?:\/\/|#|\/\*+|<!--|^[ \t]*\*)[ \t]*envparity-reads[ \t:]+([A-Za-z_][A-Za-z0-9_]*(?:(?:[ \t]*,[ \t]*|[ \t]+)[A-Za-z_][A-Za-z0-9_]*)*)/gm;
+
 /** Reads of the form `const { A, B: b = 'x' }: Env = process.env`. */
 function* destructured(source, code, inString) {
   // The optional type annotation may contain commas and braces, but not a new statement.
@@ -125,6 +128,12 @@ export function findInSource(source, ext) {
     const line = lastAtOrBefore(starts, index);
     if (!ignored.has(line)) found.push({ name, line: line + 1 });
   };
+
+  for (const match of source.matchAll(DECLARE)) {
+    // The same text inside a string literal is data, not a declaration.
+    if (inString(match.index)) continue;
+    for (const name of match[1].split(/[\s,]+/)) add(name, match.index);
+  }
 
   for (const pattern of LANGS[lang]) {
     for (const match of code.matchAll(pattern)) {

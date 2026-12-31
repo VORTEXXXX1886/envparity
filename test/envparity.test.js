@@ -283,3 +283,12 @@ test('TUI details never push the key help off screen', () => {
   const state = reduce(createState(sample, 'x'), 'return').state;
   assert.match(render(state, { rows: 8, color: false }), /q quit/);
 });
+
+test('envparity-reads declares dynamically read names', () => {
+  assert.deepEqual(names('// envparity-reads A B, C\nprocess.env[key]', '.ts'), ['A', 'B', 'C']);
+  assert.deepEqual(names('/**\n * envparity-reads D\n */\n/* envparity-reads E */', '.js'), ['D', 'E']);
+  assert.deepEqual(names('# envparity-reads F', '.py'), ['F']);
+  assert.deepEqual(names('<!-- envparity-reads G -->', '.vue'), ['G']);
+  assert.deepEqual(names('const s = "// envparity-reads NO";', '.js'), []);
+  assert.deepEqual(names('// envparity-reads\nconst x = 1;', '.js'), []);
+});

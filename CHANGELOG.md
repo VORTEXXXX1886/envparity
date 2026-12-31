@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.2
+
+- `envparity-reads` comment declares variables that are read dynamically
+
 ## 0.2.1
 
 - Action renamed to "envparity check" for the Marketplace
