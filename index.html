@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Fail CI when your code reads an environment variable that .env.example does not list.">
+<style>body{margin:0}[hidden]{display:none!important}</style>
+<title>envparity</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;700&family=Courier+Prime:wght@400;700&display=swap">
+<style>
+/* Layout: full-width bands; dark hero with terminal, scroller, card rows, numbered steps, FAQ, dark closer, column footer. */
+:root{--bg:#fff;--soft:#f2f1ee;--fg:#0e0e0c;--muted:#55544f;--line:#cfcdc6;--band:#0e0e0c;--on:#fbfaf6;--dim:#b9b7ae;--hit:#ffd23f;
+--f:"Instrument Sans","Helvetica Neue",Helvetica,sans-serif;--m:"Courier Prime","Courier New",monospace}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#161613;--soft:#20201c;--fg:#f3f2ec;--muted:#b9b7ae;--line:#45443d;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#161613;--soft:#20201c;--fg:#f3f2ec;--muted:#b9b7ae;--line:#45443d;color-scheme:dark}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--fg);font:1.0625rem/1.55 var(--f)}
+.in{max-width:1200px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+h1,h2,h3,p{margin:0}h1,h2{font-weight:500;letter-spacing:-.025em;text-wrap:balance}
+h1{font-size:clamp(2.75rem,8vw,6rem);line-height:1}h2{font-size:clamp(2rem,4.5vw,3.25rem);line-height:1.08;margin-bottom:32px}
+h3{font-size:1.25rem;font-weight:700}
+a{color:inherit;text-underline-offset:4px}
+:focus-visible{outline:3px solid var(--hit);outline-offset:2px;box-shadow:0 0 0 5px #0e0e0c}
+code,pre{font-family:var(--m)}
+.skip{position:absolute;left:-999px}.skip:focus{left:16px;top:8px;z-index:3;background:var(--hit);color:#0e0e0c;padding:8px}
+header,.hero,.close{background:var(--band);color:var(--on)}
+header .in{display:flex;flex-wrap:wrap;align-items:center;gap:8px 24px;padding-block:12px}
+header strong{font-size:1.25rem}
+nav{display:flex;flex-wrap:wrap;gap:24px;margin-right:auto}nav a{text-decoration:none}nav a:hover{text-decoration:underline}
+.btn,button{display:inline-block;font:700 1rem var(--f);border:1px solid currentColor;background:none;color:inherit;padding:12px 24px;text-decoration:none;cursor:pointer}
+.btn.solid{background:var(--on);border-color:var(--on);color:#0e0e0c}
+.btn:hover,button:hover{background:var(--hit);border-color:var(--hit);color:#0e0e0c}
+header .btn{padding:8px 16px}
+.hero .in{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:48px;align-items:end;padding-block:96px 64px;animation:in .6s ease-out}
+.hero p{color:var(--dim);margin:24px 0 32px;max-width:46ch;font-size:1.25rem}
+.actions{display:flex;flex-wrap:wrap;gap:12px}
+@keyframes in{from{opacity:0;transform:translateY(12px)}}
+@media (prefers-reduced-motion:reduce){.hero .in{animation:none}html{scroll-behavior:auto}}
+.term{background:#1c1c19;color:var(--on);border:1px solid #4a4942;min-width:0}
+.bar{border-bottom:1px solid #4a4942;padding:8px 16px;color:var(--dim);font-size:.875rem;display:flex;justify-content:space-between;align-items:center;gap:12px}
+.bar button{font-size:.875rem;padding:4px 12px}
+.term pre{margin:0;padding:24px 16px;overflow-x:auto;font-size:.9375rem;min-height:15rem}
+.term b{color:var(--hit)}mark{background:var(--on);color:#0e0e0c}
+.block{padding-block:96px}.soft{background:var(--soft)}
+.row{display:flex;justify-content:space-between;align-items:end;gap:16px;flex-wrap:wrap}.row>div{display:flex;gap:8px;margin-bottom:32px}
+.slides{display:flex;gap:16px;list-style:none;margin:0;padding:4px;overflow-x:auto;scroll-snap-type:x mandatory}
+.slides li{flex:0 0 min(520px,88%);min-width:0;scroll-snap-align:start}
+figure{margin:0}figcaption{padding-top:12px;color:var(--muted)}
+.ways{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);list-style:none;margin:0;padding:0}
+.ways li{background:var(--bg);padding:32px}.ways p{margin-top:8px}.for{color:var(--muted);font-size:.9375rem}
+dl{margin:0;columns:3 280px;column-gap:48px}dl div{break-inside:avoid;border-top:1px solid var(--fg);padding:16px 0 32px}
+dt{font:700 1.125rem var(--m)}dd{margin:8px 0 0;color:var(--muted)}
+ol{list-style:none;margin:0;padding:0;counter-reset:s}
+ol>li{counter-increment:s;display:grid;grid-template-columns:4rem minmax(0,1fr);border-top:1px solid var(--line);padding-block:32px}
+ol>li::before{content:counter(s);font-size:3rem;line-height:1}
+ol p{margin:8px 0 16px;color:var(--muted);max-width:60ch}
+.snip{border:1px solid var(--line);background:var(--soft);margin-top:12px;max-width:760px}
+.snip>div{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 12px;border-bottom:1px solid var(--line);font-size:.9375rem}
+.snip button{padding:4px 12px;font-size:.875rem}.snip pre{margin:0;padding:16px;overflow-x:auto}
+.faq{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:32px}
+details{border-top:1px solid var(--line)}details:last-child{border-bottom:1px solid var(--line)}
+summary{cursor:pointer;padding-block:24px;font-size:1.25rem;font-weight:500}details p{padding-bottom:24px;color:var(--muted);max-width:60ch}
+.close .in{padding-block:96px}.close p{color:var(--dim);margin:0 0 32px}
+footer .in{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:32px;padding-block:64px}
+footer ul{list-style:none;padding:0;margin:12px 0 0}footer li{margin-bottom:8px}
+@media (max-width:760px){.hero .in,.faq{grid-template-columns:minmax(0,1fr)}.hero .in{padding-block:48px}.block,.close .in{padding-block:56px}.ways{grid-template-columns:minmax(0,1fr)}.ways li{padding:24px}ol>li{grid-template-columns:2.5rem minmax(0,1fr)}ol>li::before{font-size:2rem}}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header><div class="in"><strong>envparity</strong>
+<nav aria-label="Main"><a href="#screens">Product</a><a href="#features">Features</a><a href="#start">Set up</a><a href="#faq">FAQ</a></nav>
+<a class="btn" href="https://github.com/VORTEXXXX1886/envparity">View on GitHub</a></div></header>
+<main id="main">
+<div class="hero"><div class="in">
+<div><h1>Ship the variable with the code</h1><p>envparity fails CI when your code reads an environment variable that <code>.env.example</code> doesn't list.</p>
+<div class="actions"><a class="btn solid" href="#start">Get started</a><a class="btn" href="https://github.com/VORTEXXXX1886/envparity">Read the source</a></div></div>
+<div class="term"><div class="bar"><span>Example project</span><button type="button" id="fix">Run with --fix</button></div>
+<pre id="out" role="status">$ envparity
+Missing from .env.example:
+  <b>STRIPE_KEY</b>  src/pay.js:4
+Listed in .env.example but never read:
+  OLD_FLAG</pre></div>
+</div></div>
+<div class="block" id="screens"><div class="in"><div class="row"><h2>See what it tells you</h2><div><button type="button" data-go="-1">Previous</button><button type="button" data-go="1">Next</button></div></div>
+<ul class="slides" tabindex="0" aria-label="Example output, use arrow keys to scroll"><li><figure><div class="term"><div class="bar">Command line</div><pre>Missing from .env.example:
+  <b>STRIPE_KEY</b>  src/pay.js:4
+Listed in .env.example but never read:
+  OLD_FLAG</pre></div><figcaption>Each missing name comes with the first line that reads it.</figcaption></figure></li><li><figure><div class="term"><div class="bar">envparity --tui</div><pre>envparity
+3 file(s) · .env.example
+<b>1 missing</b> · 1 unused
+
+<mark>› ○ missing STRIPE_KEY</mark>
+  ○ unused  OLD_FLAG
+
+a add  i ignore  q quit</pre></div><figcaption>Add or ignore names without leaving the terminal.</figcaption></figure></li><li><figure><div class="term"><div class="bar">GitHub Actions</div><pre>src/pay.js, line 4
+
+<b>Error:</b> STRIPE_KEY is not listed
+in .env.example</pre></div><figcaption>The failure is annotated on the line that caused it.</figcaption></figure></li><li><figure><div class="term"><div class="bar">envparity --json</div><pre>{
+  "ok": false,
+  "files": 3,
+  "missing": [{
+    "name": "STRIPE_KEY",
+    "locations": ["src/pay.js:4"]
+  }],
+  "unused": ["OLD_FLAG"]
+}</pre></div><figcaption>Machine-readable output for your own scripts (shortened here).</figcaption></figure></li></ul></div></div>
+<div class="block soft"><div class="in"><h2>Run it where you work</h2><ul class="ways"><li><h3><a href="#start">Command line</a></h3><p>Run it once in any project.</p><p class="for">Good for: trying it out</p></li><li><h3><a href="#start">GitHub Action</a></h3><p>Check every push and pull request.</p><p class="for">Good for: teams on GitHub</p></li><li><h3><a href="#start">pre-commit hook</a></h3><p>Stop the commit before it leaves your machine.</p><p class="for">Good for: catching it early</p></li><li><h3><a href="#screens">Terminal UI</a></h3><p>Work through problems one at a time.</p><p class="for">Good for: cleaning up an old project</p></li></ul></div></div>
+<div class="block" id="features"><div class="in"><h2>Everything in the box</h2><dl><div><dt>--fix</dt><dd>Appends missing names to the example file. Never writes values.</dd></div><div><dt>--strict</dt><dd>Also fails on names that are listed but never read.</dd></div><div><dt>--exclude</dt><dd>Skips folders or files, such as tests.</dd></div><div><dt>--ignore</dt><dd>Skips names, with * as a wildcard.</dd></div><div><dt>envparity.json</dt><dd>Keeps your settings with the project.</dd></div><div><dt>envparity-reads</dt><dd>A comment that declares names read dynamically.</dd></div><div><dt>envparity-ignore</dt><dd>A comment that skips one line.</dd></div><div><dt>Four languages</dt><dd>JavaScript and TypeScript, Python, Go and Ruby.</dd></div><div><dt>No dependencies</dt><dd>Runs on Node.js 18.11 or newer.</dd></div></dl></div></div>
+<div class="block soft" id="start"><div class="in"><h2>Set up in three steps</h2><ol>
+<li><div><h3>Create the example file</h3><p>Run this in your project folder. You need Node.js 18.11 or newer and Git.</p><div class="snip"><div><span>Terminal</span><button type="button" class="copy">Copy</button></div><pre tabindex="0"><code>npx github:VORTEXXXX1886/envparity --fix</code></pre></div></div></li>
+<li><div><h3>Review and commit it</h3><p>Open <code>.env.example</code> and remove anything you don't want documented. It holds names only.</p></div></li>
+<li><div><h3>Check it automatically</h3><p>Use the GitHub Action, the pre-commit hook or both. For the hook, run <code>pre-commit install</code> afterwards.</p><div class="snip"><div><span>.github/workflows/envparity.yml</span><button type="button" class="copy">Copy</button></div><pre tabindex="0"><code>name: envparity
+on: [push, pull_request]
+jobs:
+  envparity:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: VORTEXXXX1886/envparity@v0.2.2</code></pre></div><div class="snip"><div><span>.pre-commit-config.yaml</span><button type="button" class="copy">Copy</button></div><pre tabindex="0"><code>repos:
+  - repo: https://github.com/VORTEXXXX1886/envparity
+    rev: v0.2.2
+    hooks:
+      - id: envparity</code></pre></div></div></li></ol></div></div>
+<div class="block" id="faq"><div class="in faq"><h2>Questions</h2><div><details><summary>Does it read my secrets?</summary><p>No. It never opens your <code>.env</code> file, and <code>--fix</code> writes names only.</p></details><details><summary>I have no .env.example yet. What now?</summary><p>Run it with <code>--fix</code> and it creates one from what your code reads.</p></details><details><summary>Why are test variables reported?</summary><p>Add <code>--exclude tests</code>, or set <code>exclude</code> in <code>envparity.json</code>.</p></details><details><summary>Why does a variable I use show as never read?</summary><p>A library may read it for you, or the name is dynamic. Declare it with <code>// envparity-reads NAME</code>. This only fails the check with <code>--strict</code>.</p></details><details><summary>What does it miss?</summary><p>Dynamic names, aliases such as <code>const env = process.env</code>, config library wrappers, shell scripts, Dockerfiles and YAML.</p></details><details><summary>Do I need npm publishing or an account?</summary><p>No. It runs straight from GitHub. You need Node.js and Git.</p></details></div></div></div>
+<div class="close"><div class="in"><h2>Try it on your project</h2><p>Free and open source under the MIT license.</p><div class="actions"><a class="btn solid" href="#start">Get started</a><a class="btn" href="https://github.com/VORTEXXXX1886/envparity/issues">Report a problem</a></div></div></div>
+</main>
+<footer><div class="in">
+<div><strong>envparity</strong><p class="for">Built by VORTEXXXX1886.</p></div>
+<div><strong>Project</strong><ul><li><a href="https://github.com/VORTEXXXX1886/envparity">Source code</a></li><li><a href="https://github.com/VORTEXXXX1886/envparity/releases">Releases</a></li><li><a href="https://github.com/VORTEXXXX1886/envparity/blob/main/CHANGELOG.md">Changelog</a></li></ul></div>
+<div><strong>Help</strong><ul><li><a href="https://github.com/VORTEXXXX1886/envparity#readme">Documentation</a></li><li><a href="https://github.com/VORTEXXXX1886/envparity/issues">Issues</a></li><li><a href="https://github.com/VORTEXXXX1886/envparity/blob/main/CONTRIBUTING.md">Contributing</a></li></ul></div>
+<div><strong>Legal</strong><ul><li><a href="https://github.com/VORTEXXXX1886/envparity/blob/main/LICENSE">MIT license</a></li></ul></div>
+</div></footer>
+<script>
+(()=>{
+const out=document.getElementById('out'),fix=document.getElementById('fix'),before=out.innerHTML;let fixed=false;
+fix.addEventListener('click',()=>{fixed=!fixed;
+ out.innerHTML=fixed?'$ envparity --fix\nAdded 1 name(s) to .env.example\nListed in .env.example but never read:\n  OLD_FLAG':before;
+ fix.textContent=fixed?'Reset':'Run with --fix';});
+const list=document.querySelector('.slides');
+for(const b of document.querySelectorAll('[data-go]'))b.addEventListener('click',()=>{
+ const step=list.firstElementChild.getBoundingClientRect().width+16;list.scrollBy({left:step*b.dataset.go,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});});
+for(const b of document.querySelectorAll('.copy'))b.addEventListener('click',async()=>{
+ const code=b.closest('.snip').querySelector('code');
+ try{await navigator.clipboard.writeText(code.textContent);b.textContent='Copied';}catch{getSelection().selectAllChildren(code);b.textContent='Selected';}
+ setTimeout(()=>{b.textContent='Copy';},2000);});
+})();
+</script>
+</body>
+</html>
