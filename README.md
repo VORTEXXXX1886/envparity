@@ -12,7 +12,15 @@ Requires Node.js 18.11 or newer. Run it from the folder that holds your example 
 npx github:VORTEXXXX1886/envparity
 ```
 
-It is not published to the npm registry yet, so use the `github:` prefix.
+This runs the latest code straight from GitHub, so keep the `github:` prefix. You need Git installed.
+
+Without Git or `npx`, [download the ZIP](https://github.com/VORTEXXXX1886/envparity/archive/refs/heads/main.zip), unzip it, and run this from your project folder:
+
+```sh
+node path/to/envparity-main/bin/envparity.js
+```
+
+The examples below use `envparity` for short; type one of the commands above in its place.
 
 ### GitHub Actions
 
