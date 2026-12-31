@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Setup guide and troubleshooting in the README
+- The missing-example warning suggests `--fix`
+
 ## 0.2.2
 
 - `envparity-reads` comment declares variables that are read dynamically

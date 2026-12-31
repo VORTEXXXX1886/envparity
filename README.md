@@ -4,6 +4,29 @@ Fail CI when your code reads an environment variable that `.env.example` does no
 
 No dependencies. Reads JavaScript/TypeScript (including Vue, Svelte, Astro), Python, Go and Ruby. Never opens your `.env`.
 
+## Set up in 3 steps
+
+1. In your project folder, create `.env.example` from what your code reads (needs Node.js 18.11+ and Git):
+
+   ```sh
+   npx github:VORTEXXXX1886/envparity --fix
+   ```
+
+2. Open `.env.example`, remove anything you don't want documented and commit it. It holds names only, never your values.
+
+3. To check every push and pull request, save this as `.github/workflows/envparity.yml`:
+
+   ```yaml
+   name: envparity
+   on: [push, pull_request]
+   jobs:
+     envparity:
+       runs-on: ubuntu-latest
+       steps:
+         - uses: actions/checkout@v4
+         - uses: VORTEXXXX1886/envparity@v0.2.2
+   ```
+
 ## Quick start
 
 Requires Node.js 18.11 or newer. Run it from the folder that holds your example file:
@@ -36,7 +59,7 @@ Each missing variable is annotated on the first line that reads it (GitHub displ
 
 ### pre-commit
 
-Add to `.pre-commit-config.yaml`:
+Install [pre-commit](https://pre-commit.com), add this to `.pre-commit-config.yaml`, then run `pre-commit install`:
 
 ```yaml
 repos:
@@ -123,6 +146,20 @@ So a variable used only that way can show up as "never read". This is why unused
 Folders skipped everywhere: `node_modules`, `.git`, `venv`, `.venv`, `__pycache__`, `.next`, `.nuxt`, `.svelte-kit`. Folders named `dist`, `build`, `out`, `coverage`, `vendor` or `target` are skipped only when they sit beside a project file such as `package.json` or `go.mod`. Files over 1 MiB are skipped and reported. Common runtime variables such as `PATH`, `CI` and `GITHUB_*` are ignored.
 
 Exclude patterns support `*` and `?`, are relative to the current directory, and match a name at any depth unless they contain `/`.
+
+## Troubleshooting
+
+| What you see | What to do |
+|---|---|
+| `.env.example not found` | Run with `--fix`, or point to your file with `--example <file>`. |
+| `no supported source files found` | Run it from your project folder. Only JS/TS, Python, Go and Ruby are read. |
+| Test-only variables are reported | Add `--exclude tests`, or set `exclude` in `envparity.json`. |
+| A variable you use is "never read" | A library may read it for you, or the name is dynamic. Declare it with `// envparity-reads NAME` (`#` in Python and Ruby). This only fails the check with `--strict`. |
+| A variable you set in your host is reported | Document it, or skip it with `--ignore NAME`. |
+| `npx` cannot find the package | Keep the `github:` prefix and check that Git is installed. |
+| `--tui needs an interactive terminal` | Run it directly in a terminal, not in CI or through a pipe. |
+
+Still stuck? [Open an issue](https://github.com/VORTEXXXX1886/envparity/issues) with the command you ran and its output.
 
 ## Alternatives
 

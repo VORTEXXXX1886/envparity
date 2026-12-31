@@ -123,7 +123,7 @@ async function main() {
     }
   }
 
-  if (!result.exampleExists && !fixed) console.log(`warning: ${example} not found`);
+  if (!result.exampleExists && !fixed) console.log(`warning: ${example} not found (run again with --fix to create it)`);
   for (const file of result.skipped) console.log(`warning: skipped ${clean(file)} (over 1 MiB)`);
   if (fixed) console.log(`Added ${fixed} name(s) to ${example}`);
   if (missing.length) {
