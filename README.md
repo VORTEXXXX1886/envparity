@@ -26,7 +26,7 @@ The examples below use `envparity` for short; type one of the commands above in 
 
 ```yaml
 - uses: actions/checkout@v4
-- uses: VORTEXXXX1886/envparity@main
+- uses: VORTEXXXX1886/envparity@v0.2.1
   with:
     exclude: |
       tests
@@ -41,7 +41,7 @@ Add to `.pre-commit-config.yaml`:
 ```yaml
 repos:
   - repo: https://github.com/VORTEXXXX1886/envparity
-    rev: 7451bf617ec274ef5b1ccfe0e8991cf833b687fc
+    rev: v0.2.1
     hooks:
       - id: envparity
         args: [--exclude, tests]
