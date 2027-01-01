@@ -79,7 +79,7 @@ export function check({ paths = ['.'], example, ignore = [], exclude = [], cwd =
   return { files, skipped, exampleExists, examplePath, missing, unused };
 }
 
-export function addMissing(result, only) {
+export function addMissing(result, only, comments) {
   const wanted = only ? result.missing.filter((m) => only.includes(m.name)) : result.missing;
   if (wanted.length === 0) return 0;
   // A dangling link would make the append create a file somewhere unexpected.
@@ -93,6 +93,9 @@ export function addMissing(result, only) {
   const eol = current.includes('\r\n') ? '\r\n' : '\n';
   const lead = current && !current.endsWith('\n') ? eol : '';
   // Names only: real values must never be copied into a committed file.
-  appendFileSync(result.examplePath, lead + wanted.map((m) => `${m.name}=${eol}`).join(''));
+  appendFileSync(result.examplePath, lead + wanted.map((m) => {
+    const comment = comments?.get(m.name);
+    return `${comment ? `# ${comment}${eol}` : ''}${m.name}=${eol}`;
+  }).join(''));
   return wanted.length;
 }

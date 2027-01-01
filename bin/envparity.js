@@ -3,6 +3,7 @@ import { readFileSync, realpathSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { relative, resolve, sep } from 'node:path';
 import { check, addMissing, findExample, loadConfig, addIgnores } from '../src/index.js';
+import { aiSettings, describe } from '../src/ai.js';
 import { runTui, clean } from '../src/tui.js';
 
 const HELP = `Usage: envparity [options] [paths...]
@@ -16,6 +17,8 @@ Options:
   -s, --strict          Also fail on documented but unused variables
   -t, --tui             Review results interactively
       --fix             Append missing names to the example file
+      --ai-docs         With --fix, add an AI-written comment above each name
+                        (sends redacted code snippets; needs ANTHROPIC_API_KEY)
       --json            Print JSON
       --github          Print GitHub Actions annotations
   -h, --help            Show this help
@@ -37,6 +40,7 @@ async function main() {
       strict: { type: 'boolean', short: 's' },
       tui: { type: 'boolean', short: 't' },
       fix: { type: 'boolean' },
+      'ai-docs': { type: 'boolean' },
       json: { type: 'boolean' },
       github: { type: 'boolean' },
       help: { type: 'boolean', short: 'h' },
@@ -52,6 +56,8 @@ async function main() {
   if (values.tui && (values.json || values.github || values.fix)) {
     throw new Error('--tui cannot be combined with --fix, --json or --github');
   }
+
+  if (values['ai-docs'] && !values.fix) throw new Error('--ai-docs only works together with --fix');
 
   const cwd = process.cwd();
   const explicit = values.example ?? loadConfig(cwd).example;
@@ -91,7 +97,17 @@ async function main() {
     return undefined;
   }
 
-  const fixed = values.fix ? addMissing(result) : 0;
+  let comments;
+  if (values['ai-docs'] && result.missing.length) {
+    // Checked before writing, so a setup mistake leaves the file untouched.
+    const settings = aiSettings();
+    // stderr keeps --json output clean.
+    console.error(`Sending redacted code snippets for ${result.missing.length} name(s) to ${settings.host}`);
+    const described = await describe(result.missing, { cwd, settings });
+    comments = described.comments;
+    if (described.error) console.error(`warning: some comments were not generated: ${clean(described.error)}`);
+  }
+  const fixed = values.fix ? addMissing(result, undefined, comments) : 0;
   const missing = values.fix ? [] : result.missing;
   const failed = missing.length > 0 || (strict && result.unused.length > 0);
   process.exitCode = failed ? 1 : 0;

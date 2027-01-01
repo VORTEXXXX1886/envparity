@@ -81,6 +81,7 @@ envparity [options] [paths...]
   -s, --strict          Also fail on documented but unused variables
   -t, --tui             Review results interactively
       --fix             Append missing names (never values) to the example file
+      --ai-docs         With --fix, add an AI-written comment above each name
       --json            Print JSON
       --github          Print GitHub Actions annotations
 ```
@@ -92,6 +93,23 @@ Missing from .env.example:
 Listed in .env.example but never read:
   OLD_FLAG
 ```
+
+## AI comments
+
+Opt in with `--ai-docs` to describe each name as `--fix` adds it:
+
+```sh
+ANTHROPIC_API_KEY=your-key npx github:VORTEXXXX1886/envparity --fix --ai-docs
+```
+
+```sh
+# Secret key used to create Stripe payments
+STRIPE_KEY=
+```
+
+To use an OpenAI-compatible service or a local model instead, set `ENVPARITY_AI_URL` (the full chat completions URL), `ENVPARITY_AI_MODEL` and, if needed, `ENVPARITY_AI_KEY`. `ENVPARITY_AI_MODEL` also changes the Anthropic model.
+
+**What is sent:** for each missing name, its name and the few lines around the first place it is read. String contents and long tokens are removed first, but this is best effort, so don't use it on code you can't share with the service. Your `.env` is never opened. The service may charge you. Review the comments, which can be wrong. Without `--ai-docs`, nothing is sent anywhere.
 
 ## Terminal UI
 

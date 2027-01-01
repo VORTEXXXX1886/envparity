@@ -1,7 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.3.0
 
+- `--ai-docs` adds an AI-written comment above each name added by `--fix`
 - Setup guide and troubleshooting in the README
 - The missing-example warning suggests `--fix`
 
