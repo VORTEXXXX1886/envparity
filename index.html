@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="Fail CI when your code reads an environment variable that .env.example does not list.">
 <style>body{margin:0}[hidden]{display:none!important}</style>
 <title>envparity</title>
@@ -67,6 +67,7 @@ footer .in{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr))
 footer ul{list-style:none;padding:0;margin:12px 0 0}footer li{margin-bottom:8px}
 @media (max-width:760px){.hero .in,.faq{grid-template-columns:minmax(0,1fr)}.hero .in{padding-block:48px}.block,.close .in{padding-block:56px}.ways{grid-template-columns:minmax(0,1fr)}.ways li{padding:24px}ol>li{grid-template-columns:2.5rem minmax(0,1fr)}ol>li::before{font-size:2rem}}
 </style>
+
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -119,9 +120,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: VORTEXXXX1886/envparity@v0.2.2</code></pre></div><div class="snip"><div><span>.pre-commit-config.yaml</span><button type="button" class="copy">Copy</button></div><pre tabindex="0"><code>repos:
+      - uses: VORTEXXXX1886/envparity@v0.3.0</code></pre></div><div class="snip"><div><span>.pre-commit-config.yaml</span><button type="button" class="copy">Copy</button></div><pre tabindex="0"><code>repos:
   - repo: https://github.com/VORTEXXXX1886/envparity
-    rev: v0.2.2
+    rev: v0.3.0
     hooks:
       - id: envparity</code></pre></div></div></li></ol></div></div>
 <div class="block" id="ai"><div class="in"><h2>Let AI write the comments</h2>
@@ -154,5 +155,6 @@ for(const b of document.querySelectorAll('.copy'))b.addEventListener('click',asy
  setTimeout(()=>{b.textContent='Copy';},2000);});
 })();
 </script>
+
 </body>
 </html>
