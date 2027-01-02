@@ -66,7 +66,7 @@ const DECLARE = /(?:\/\/|#|\/\*+|<!--|^[ \t]*\*)[ \t]*envparity-reads[ \t:]+([A-
 /** Reads of the form `const { A, B: b = 'x' }: Env = process.env`. */
 function* destructured(source, code, inString) {
   // The optional type annotation may contain commas and braces, but not a new statement.
-  const tail = /\}\s*(?::(?:(?!\b(?:const|let|var)\b)[^=;]){0,300}?)?=\s*\(?\s*(?:process\.env|import\.meta\.env|Bun\.env)\b(?!\s*[.[])/g;
+  const tail = /\}\s*(?::(?:(?!\b(?:const|let|var)\b)[^=;]){0,300}?)?=\s*(?:\(\s*)?(?:process\.env|import\.meta\.env|Bun\.env)\b(?!\s*[.[])/g;
   for (const match of code.matchAll(tail)) {
     if (inString(match.index)) continue;
     const commas = [];
@@ -105,7 +105,7 @@ export function findInSource(source, ext) {
   // Some .js files hold JSX. Tags inside ordinary string literals do not count.
   const markup = ['.jsx', '.tsx', '.vue', '.svelte', '.astro'].includes(ext)
     || (['.js', '.mjs', '.cjs'].includes(ext) && /<\/[A-Za-z>]|<[A-Za-z][^<>\n]*\/>/.test(
-      source.replace(/(?<=(?:[=(,:[+?]|\breturn)\s*)(["'`])(?:\\.|(?!\1)[^\\\n])*\1/g, '""'),
+      source.replace(/(["'`])(?<=(?:[=(,:[+?]|\breturn)\s*["'`])(?:\\.|(?!\1)[^\\\n])*\1/g, '""'),
     ));
   const { code, strings } = markup || lang === 'rb'
     ? blankLineComments(source, lang)
@@ -167,7 +167,7 @@ export function findInSource(source, ext) {
  */
 export function excluder(patterns) {
   const rules = patterns.map((pattern) => {
-    let path = pattern.replace(/\\/g, '/').replace(/^\.\//, '').replace(/\/+(\*+)?$/, '');
+    let path = pattern.replace(/\\/g, '/').replace(/^\.\//, '').replace(/(?<!\/)\/+(\*+)?$/, '');
     const anyDepth = path.startsWith('**/');
     path = path.replace(/^(\*\*\/)+/, '');
     const anchored = path.startsWith('/') || (!anyDepth && path.includes('/'));

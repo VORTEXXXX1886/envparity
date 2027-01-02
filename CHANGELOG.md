@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Fixed regular expressions that could stall the scan on files with very long runs of whitespace.
+
 ## 0.3.0
 
 - `--ai-docs` adds an AI-written comment above each name added by `--fix`
