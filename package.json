@@ -1,6 +1,6 @@
 {
   "name": "envparity",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "private": true,
   "description": "Fail CI when code reads environment variables that .env.example does not document",
   "type": "module",

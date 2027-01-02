@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.1
 
 - Fixed regular expressions that could stall the scan on files with very long runs of whitespace.
 
