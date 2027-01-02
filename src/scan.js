@@ -126,7 +126,7 @@ function readerPattern(readers) {
   if (!readers.length) return null;
   const names = readers.map((name) => {
     if (!FUNCTION_NAME.test(name)) throw new Error(`invalid reader "${name}": use a function name such as env`);
-    return name.replace(/[.$]/g, '\\$&');
+    return name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   });
   return re(`(?<![\\w$])(?:${names.join('|')})\\(\\s*${QUOTED}(?=\\s*[,)])`);
 }
