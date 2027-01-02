@@ -6,7 +6,7 @@
 
 Fail CI when your code reads an environment variable that `.env.example` does not list.
 
-No dependencies. Reads JavaScript/TypeScript (including Vue, Svelte, Astro), Python, Go and Ruby. Never opens your `.env`.
+No dependencies. Reads JavaScript/TypeScript (including Vue, Svelte, Astro), Python, Go and Ruby (including ERB). Never opens your `.env`.
 
 ## Set up in 3 steps
 
@@ -84,6 +84,7 @@ envparity [options] [paths...]
   -e, --example <file>  Example file (default: .env.example, .env.sample or .env.template)
   -i, --ignore <name>   Ignore a name; * is a wildcard; repeatable
   -x, --exclude <path>  Skip a folder or file; * is a wildcard; repeatable
+  -r, --reader <name>   Also treat name('VAR') as a read; repeatable
   -s, --strict          Also fail on documented but unused variables
   -t, --tui             Review results interactively
       --fix             Append missing names (never values) to the example file
@@ -166,18 +167,31 @@ const key = process.env[provider.apiKeyEnv];
 
 CI runs the tests on Linux, Windows and macOS with Node.js 18, 20, 22 and 24. To report a vulnerability, see [SECURITY.md](SECURITY.md).
 
+## Helper functions
+
+If your project reads variables through its own function, such as `env('API_KEY')` or `GetEnvOrDefault("PORT", 3000)`, list the function names (0.4.0 or newer):
+
+```json
+{
+  "readers": ["env", "GetEnvOrDefault"]
+}
+```
+
+Or pass `--reader env`. The name must be a string literal in the first argument.
+
 ## Limitations
 
 envparity uses a lightweight lexer, not a full parser. It does **not** see:
 
 - dynamic names, such as `process.env[key]` (declare them with `envparity-reads`)
 - aliases, such as `const env = process.env; env.X`
-- wrappers from config libraries, such as Django `env('X')` or Pydantic settings
+- your own or a library's helper functions, such as Django `env('X')`, unless listed in `readers`
+- Pydantic settings and typed `env.X` objects
 - shell scripts, Dockerfiles or YAML
 
 So a variable used only that way can show up as "never read". This is why unused variables only fail with `--strict`. Unusual regex literals in JavaScript can confuse the lexer. In Ruby, JSX and template files, a mention inside a string or trailing comment may be reported; use `envparity-ignore`.
 
-Folders skipped everywhere: `node_modules`, `.git`, `venv`, `.venv`, `__pycache__`, `.next`, `.nuxt`, `.svelte-kit`. Folders named `dist`, `build`, `out`, `coverage`, `vendor` or `target` are skipped only when they sit beside a project file such as `package.json` or `go.mod`. Files over 1 MiB are skipped and reported. Common runtime variables such as `PATH`, `CI` and `GITHUB_*` are ignored.
+Folders skipped everywhere: `node_modules`, `.git`, `venv`, `.venv`, `__pycache__`, `.next`, `.nuxt`, `.svelte-kit`. Folders named `dist`, `build`, `out`, `coverage`, `vendor` or `target` are skipped only when they sit beside a project file such as `package.json` or `go.mod`. Files over 1 MiB and minified JavaScript are skipped and reported. Common runtime variables such as `PATH`, `CI` and `GITHUB_*` are ignored.
 
 Exclude patterns support `*` and `?`, are relative to the current directory, and match a name at any depth unless they contain `/`.
 

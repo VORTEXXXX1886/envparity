@@ -8,6 +8,7 @@ const TYPES = {
   paths: isStringList,
   ignore: isStringList,
   exclude: isStringList,
+  readers: isStringList,
   strict: (v) => typeof v === 'boolean',
 };
 

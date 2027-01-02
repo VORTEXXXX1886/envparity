@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.0
+
+- `readers` setting and `--reader` flag for your own helper functions, such as `env('X')`
+- Ruby `.erb` and `.rake` files are scanned
+- A prefix such as `"APP_" + name` is no longer reported as a variable
+- Minified JavaScript is skipped and reported
+
 ## 0.3.1
 
 - Fixed regular expressions that could stall the scan on files with very long runs of whitespace.

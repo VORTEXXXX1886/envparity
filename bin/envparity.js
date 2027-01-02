@@ -14,6 +14,7 @@ Options:
   -e, --example <file>  Example file (default: .env.example, .env.sample or .env.template)
   -i, --ignore <name>   Ignore a name; * is a wildcard; repeatable
   -x, --exclude <path>  Skip a folder or file; * is a wildcard; repeatable
+  -r, --reader <name>   Also treat name('VAR') as a read; repeatable
   -s, --strict          Also fail on documented but unused variables
   -t, --tui             Review results interactively
       --fix             Append missing names to the example file
@@ -37,6 +38,7 @@ async function main() {
       example: { type: 'string', short: 'e' },
       ignore: { type: 'string', short: 'i', multiple: true },
       exclude: { type: 'string', short: 'x', multiple: true },
+      reader: { type: 'string', short: 'r', multiple: true },
       strict: { type: 'boolean', short: 's' },
       tui: { type: 'boolean', short: 't' },
       fix: { type: 'boolean' },
@@ -73,6 +75,7 @@ async function main() {
       paths: positionals.length ? positionals : config.paths ?? ['.'],
       ignore: [...(config.ignore ?? []), ...(values.ignore ?? [])],
       exclude: [...(config.exclude ?? []), ...(values.exclude ?? [])],
+      readers: [...(config.readers ?? []), ...(values.reader ?? [])],
     });
     // Passing when nothing was checked would give false confidence in CI.
     if (result.files === 0) throw new Error('no supported source files found');
@@ -140,7 +143,7 @@ async function main() {
   }
 
   if (!result.exampleExists && !fixed) console.log(`warning: ${example} not found (run again with --fix to create it)`);
-  for (const file of result.skipped) console.log(`warning: skipped ${clean(file)} (over 1 MiB)`);
+  for (const file of result.skipped) console.log(`warning: skipped ${clean(file)} (over 1 MiB or minified)`);
   if (fixed) console.log(`Added ${fixed} name(s) to ${example}`);
   if (missing.length) {
     console.log(`Missing from ${example}:`);

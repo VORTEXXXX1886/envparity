@@ -56,7 +56,7 @@ function toMatcher(patterns) {
   return (name) => regexes.some((r) => r.test(name));
 }
 
-export function check({ paths = ['.'], example, ignore = [], exclude = [], cwd = process.cwd() } = {}) {
+export function check({ paths = ['.'], example, ignore = [], exclude = [], readers = [], cwd = process.cwd() } = {}) {
   example ??= findExample(cwd);
   const examplePath = resolve(cwd, example);
   const exampleExists = existsSync(examplePath);
@@ -66,7 +66,7 @@ export function check({ paths = ['.'], example, ignore = [], exclude = [], cwd =
   for (const root of roots) {
     if (!existsSync(root)) throw new Error(`path not found: ${root}`);
   }
-  const { usages, files, skipped } = scanPaths(roots, cwd, exclude);
+  const { usages, files, skipped } = scanPaths(roots, cwd, exclude, readers);
   const ignored = toMatcher(ignore);
   const builtin = toMatcher(BUILTIN_IGNORES);
 

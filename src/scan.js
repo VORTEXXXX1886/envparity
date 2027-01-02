@@ -31,7 +31,7 @@ const EXTENSIONS = {
   '.js': 'js', '.jsx': 'js', '.mjs': 'js', '.cjs': 'js',
   '.ts': 'js', '.tsx': 'js', '.mts': 'js', '.cts': 'js',
   '.vue': 'js', '.svelte': 'js', '.astro': 'js',
-  '.py': 'py', '.go': 'go', '.rb': 'rb',
+  '.py': 'py', '.go': 'go', '.rb': 'rb', '.rake': 'rb', '.erb': 'rb',
 };
 
 // Injected by Vite, but only on import.meta.env.
@@ -98,7 +98,40 @@ function* destructured(source, code, inString) {
   }
 }
 
-export function findInSource(source, ext) {
+/** Keep only the Ruby inside `<% %>` tags, at the same offsets. */
+function erbCode(source) {
+  const out = source.replace(/[^\r\n]/g, ' ').split('');
+  // indexOf rather than a regex: many unclosed tags would otherwise rescan the file.
+  for (let open = source.indexOf('<%'); open !== -1;) {
+    const close = source.indexOf('%>', open + 2);
+    if (close === -1) break;
+    // `<%#` is a comment and `<%%` prints a literal tag.
+    if (source[open + 2] !== '#' && source[open + 2] !== '%') {
+      for (let i = open + 2; i < close; i += 1) out[i] = source[i];
+    }
+    open = source.indexOf('<%', close + 2);
+  }
+  return out.join('');
+}
+
+// A literal that is only the start of a longer name, as in `getenv("APP_" + name)`.
+const JOINED = /^\s*(?:\+|\.format\()/;
+// Python also joins adjacent literals.
+const PY_ADJACENT = /^[ \t]*[rRfF]{0,2}["']/;
+
+const FUNCTION_NAME = /^[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*$/;
+
+/** Matches calls such as `env('NAME')` to the project's own helper functions. */
+function readerPattern(readers) {
+  if (!readers.length) return null;
+  const names = readers.map((name) => {
+    if (!FUNCTION_NAME.test(name)) throw new Error(`invalid reader "${name}": use a function name such as env`);
+    return name.replace(/[.$]/g, '\\$&');
+  });
+  return re(`(?<![\\w$])(?:${names.join('|')})\\(\\s*${QUOTED}(?=\\s*[,)])`);
+}
+
+export function findInSource(source, ext, readers = []) {
   const lang = EXTENSIONS[ext];
   if (!lang) return [];
 
@@ -108,7 +141,7 @@ export function findInSource(source, ext) {
       source.replace(/(["'`])(?<=(?:[=(,:[+?]|\breturn)\s*["'`])(?:\\.|(?!\1)[^\\\n])*\1/g, '""'),
     ));
   const { code, strings } = markup || lang === 'rb'
-    ? blankLineComments(source, lang)
+    ? blankLineComments(ext === '.erb' ? erbCode(source) : source, lang)
     : lex(source, lang);
   const starts = [0];
   for (let i = source.indexOf('\n'); i !== -1; i = source.indexOf('\n', i + 1)) starts.push(i + 1);
@@ -135,10 +168,16 @@ export function findInSource(source, ext) {
     for (const name of match[1].split(/[\s,]+/)) add(name, match.index);
   }
 
-  for (const pattern of LANGS[lang]) {
+  const custom = readerPattern(readers);
+  for (const pattern of custom ? [...LANGS[lang], custom] : LANGS[lang]) {
     for (const match of code.matchAll(pattern)) {
       if (inString(match.index)) continue;
       const name = match.at(-1);
+      if (/["'`]$/.test(match[0])) {
+        const end = match.index + match[0].length;
+        const rest = code.slice(end, end + 20);
+        if (JOINED.test(rest) || (lang === 'py' && PY_ADJACENT.test(rest))) continue;
+      }
       if (match[1] === 'import.meta.env' && VITE_BUILTINS.has(name)) continue;
       if (lang === 'js') {
         if (PROTOTYPE.has(name)) continue;
@@ -203,7 +242,15 @@ function* walk(path, seen, skip) {
   }
 }
 
-export function scanPaths(paths, cwd, exclude = []) {
+// Minified bundles are third-party code, whatever their size.
+function isMinified(source, ext) {
+  return ['.js', '.mjs', '.cjs'].includes(ext)
+    && source.length > 5000 && source.length / source.split('\n').length > 500;
+}
+
+export function scanPaths(paths, cwd, exclude = [], readers = []) {
+  // Checked up front so a bad name is reported even when no file is read.
+  readerPattern(readers);
   const usages = new Map();
   const skipped = [];
   const seen = new Set();
@@ -219,8 +266,13 @@ export function scanPaths(paths, cwd, exclude = []) {
         skipped.push(show(file));
         continue;
       }
+      const source = readFileSync(file, 'utf8');
+      if (isMinified(source, ext)) {
+        skipped.push(show(file));
+        continue;
+      }
       files += 1;
-      for (const { name, line } of findInSource(readFileSync(file, 'utf8'), ext)) {
+      for (const { name, line } of findInSource(source, ext, readers)) {
         if (!usages.has(name)) usages.set(name, new Set());
         usages.get(name).add(`${show(file)}:${line}`);
       }
