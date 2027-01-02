@@ -1,5 +1,9 @@
 # envparity
 
+[![CI](https://github.com/VORTEXXXX1886/envparity/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/VORTEXXXX1886/envparity/actions/workflows/ci.yml)
+[![Latest release](https://img.shields.io/github/v/release/VORTEXXXX1886/envparity)](https://github.com/VORTEXXXX1886/envparity/releases/latest)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+
 Fail CI when your code reads an environment variable that `.env.example` does not list.
 
 No dependencies. Reads JavaScript/TypeScript (including Vue, Svelte, Astro), Python, Go and Ruby. Never opens your `.env`.
@@ -19,6 +23,8 @@ No dependencies. Reads JavaScript/TypeScript (including Vue, Svelte, Astro), Pyt
    ```yaml
    name: envparity
    on: [push, pull_request]
+   permissions:
+     contents: read
    jobs:
      envparity:
        runs-on: ubuntu-latest
@@ -150,6 +156,16 @@ If a name is read dynamically, declare it in a comment (0.2.2 or newer). Put onl
 const key = process.env[provider.apiKeyEnv];
 ```
 
+## Security and privacy
+
+- No dependencies and no install scripts.
+- No network requests unless you pass `--ai-docs`.
+- Your `.env` is not opened unless you name it as the example file.
+- The workflow above only needs read access to your code.
+- To pin the Action so its code cannot change under you, use a full commit SHA instead of a tag.
+
+CI runs the tests on Linux, Windows and macOS with Node.js 18, 20, 22 and 24. To report a vulnerability, see [SECURITY.md](SECURITY.md).
+
 ## Limitations
 
 envparity uses a lightweight lexer, not a full parser. It does **not** see:
@@ -183,6 +199,10 @@ Still stuck? [Open an issue](https://github.com/VORTEXXXX1886/envparity/issues) 
 
 [dotenv-diff](https://github.com/Chrilleweb/dotenv-diff) solves a similar problem for JavaScript and TypeScript. envparity is aimed at projects that mix JS/TS with Python, Go or Ruby and want no dependencies.
 
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) and the [changelog](CHANGELOG.md).
+
 ## License
 
-MIT
+[MIT](LICENSE)
