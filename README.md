@@ -30,7 +30,7 @@ No dependencies. Reads JavaScript/TypeScript (including Vue, Svelte, Astro), Pyt
        runs-on: ubuntu-latest
        steps:
          - uses: actions/checkout@v4
-         - uses: VORTEXXXX1886/envparity@v0.3.1
+         - uses: VORTEXXXX1886/envparity@v0.4.0
    ```
 
 ## Quick start
@@ -55,7 +55,7 @@ The examples below use `envparity` for short; type one of the commands above in 
 
 ```yaml
 - uses: actions/checkout@v4
-- uses: VORTEXXXX1886/envparity@v0.3.1
+- uses: VORTEXXXX1886/envparity@v0.4.0
   with:
     exclude: |
       tests
@@ -70,7 +70,7 @@ Install [pre-commit](https://pre-commit.com), add this to `.pre-commit-config.ya
 ```yaml
 repos:
   - repo: https://github.com/VORTEXXXX1886/envparity
-    rev: v0.3.1
+    rev: v0.4.0
     hooks:
       - id: envparity
         args: [--exclude, tests]
